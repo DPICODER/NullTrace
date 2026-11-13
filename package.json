@@ -1,0 +1,30 @@
+{
+  "name": "nulltrace",
+  "version": "1.0.0",
+  "description": "NULLTRACE — post-VPN digital footprint cleaner. Clears browser cookies/cache, flushes DNS, wipes system temp files and local activity traces.",
+  "main": "main.js",
+  "author": "V11",
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder"
+  },
+  "devDependencies": {
+    "electron": "^31.0.0",
+    "electron-builder": "^24.13.3"
+  },
+  "build": {
+    "appId": "com.v11.nulltrace",
+    "productName": "NULLTRACE",
+    "files": [
+      "main.js",
+      "preload.js",
+      "renderer/**/*",
+      "lib/**/*"
+    ],
+    "win": { "target": "nsis" },
+    "mac": { "target": "dmg" },
+    "linux": { "target": "AppImage" }
+  }
+}

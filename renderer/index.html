@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'" />
+<title>NULLTRACE</title>
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <header class="bar bar--top">
+    <div class="brand">
+      <span class="brand__mark">N//</span>
+      <span class="brand__name">NULLTRACE</span>
+    </div>
+    <div class="bar__right">
+      <div class="status" id="status">
+        <span class="status__dot" id="statusDot"></span>
+        <span id="statusLabel">IDLE</span>
+      </div>
+      <button class="theme-switch" id="themeSwitch" aria-label="Toggle dark mode">
+        <span class="theme-switch__track">
+          <span class="theme-switch__thumb"></span>
+        </span>
+        <span class="theme-switch__label" id="themeLabel">LIGHT</span>
+      </button>
+      <button class="logs-toggle" id="logsToggle" aria-expanded="false">
+        <span class="logs-toggle__dot"></span>
+        SHOW LOGS
+      </button>
+    </div>
+  </header>
+
+  <div class="notice" id="notice">
+    <span class="notice__tag">BEFORE YOU START</span>
+    Close all browser windows first. Files locked by a running browser are skipped, not force-closed.
+  </div>
+
+  <section class="bar bar--controls">
+    <div class="field">
+      <label class="field__label" for="period">PURGE WINDOW</label>
+      <select id="period" class="field__select">
+        <option value="1h">LAST 1 HOUR</option>
+        <option value="24h">LAST 24 HOURS</option>
+        <option value="7d">LAST 7 DAYS</option>
+        <option value="30d">LAST 30 DAYS</option>
+        <option value="all" selected>ALL TIME</option>
+      </select>
+      <span class="field__hint">Applies to cache &amp; temp files. Cookies/history/traces always clear in full — see step notes.</span>
+    </div>
+    <button class="run-btn" id="runBtn">
+      <span class="run-btn__label">INITIATE WIPE</span>
+      <span class="run-btn__glyph">▸</span>
+    </button>
+  </section>
+
+  <main class="steps" id="steps">
+
+    <article class="step" data-step="scan" data-state="idle">
+      <div class="step__scanbar"></div>
+      <div class="step__head">
+        <span class="step__index">01</span>
+        <h2 class="step__title">SCAN BROWSERS</h2>
+        <span class="step__state" data-state-label>IDLE</span>
+      </div>
+      <p class="step__desc">Detect installed Chromium and Firefox-based browsers on this machine.</p>
+      <div class="step__progress"><div class="step__progress-track" data-track></div></div>
+      <div class="step__log" data-log></div>
+    </article>
+
+    <article class="step" data-step="browsers" data-state="idle">
+      <div class="step__scanbar"></div>
+      <div class="step__head">
+        <span class="step__index">02</span>
+        <h2 class="step__title">CLEAR COOKIES + CACHE</h2>
+        <span class="step__state" data-state-label>IDLE</span>
+      </div>
+      <p class="step__desc">Wipe cache, service worker storage and cached media for each detected browser. Cookies and history clear in full, independent of the purge window above.</p>
+      <div class="step__progress"><div class="step__progress-track" data-track></div></div>
+      <div class="step__log" data-log></div>
+    </article>
+
+    <article class="step" data-step="dns" data-state="idle">
+      <div class="step__scanbar"></div>
+      <div class="step__head">
+        <span class="step__index">03</span>
+        <h2 class="step__title">FLUSH DNS RESOLVER</h2>
+        <span class="step__state" data-state-label>IDLE</span>
+      </div>
+      <p class="step__desc">Clear the OS-level DNS resolver cache so no queried hostnames remain locally cached.</p>
+      <div class="step__progress"><div class="step__progress-track" data-track></div></div>
+      <div class="step__log" data-log></div>
+    </article>
+
+    <article class="step" data-step="temp" data-state="idle">
+      <div class="step__scanbar"></div>
+      <div class="step__head">
+        <span class="step__index">04</span>
+        <h2 class="step__title">WIPE SYSTEM TEMP</h2>
+        <span class="step__state" data-state-label>IDLE</span>
+      </div>
+      <p class="step__desc">Remove OS temp and cache directories within the selected purge window.</p>
+      <div class="step__progress"><div class="step__progress-track" data-track></div></div>
+      <div class="step__log" data-log></div>
+    </article>
+
+    <article class="step" data-step="traces" data-state="idle">
+      <div class="step__scanbar"></div>
+      <div class="step__head">
+        <span class="step__index">05</span>
+        <h2 class="step__title">ERASE ACTIVITY TRACES</h2>
+        <span class="step__state" data-state-label>IDLE</span>
+      </div>
+      <p class="step__desc">Clear recent-files lists, Run/command history, and the system clipboard.</p>
+      <div class="step__progress"><div class="step__progress-track" data-track></div></div>
+      <div class="step__log" data-log></div>
+    </article>
+
+  </main>
+
+  <aside class="console" id="console" data-open="false">
+    <div class="console__head">
+      <span class="console__title">EXECUTION LOG</span>
+      <div class="console__actions">
+        <button class="console__btn" id="consoleCopy">COPY</button>
+        <button class="console__btn" id="consoleClear">CLEAR</button>
+        <button class="console__btn console__btn--close" id="consoleClose">✕</button>
+      </div>
+    </div>
+    <div class="console__body" id="consoleBody"><div class="empty">› Nothing logged yet. Hit INITIATE WIPE to start.</div></div>
+  </aside>
+
+  <footer class="summary" id="summary">
+    <div class="summary__row">
+      <span class="summary__label">FILES REMOVED</span>
+      <span class="summary__value" id="sumFiles">0</span>
+    </div>
+    <div class="summary__row">
+      <span class="summary__label">RECLAIMED</span>
+      <span class="summary__value" id="sumBytes">0 B</span>
+    </div>
+    <div class="summary__row">
+      <span class="summary__label">SKIPPED (LOCKED)</span>
+      <span class="summary__value" id="sumSkipped">0</span>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
