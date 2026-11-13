@@ -1,17 +1,9 @@
-# Dependencies
-node_modules/
+# Rust / Tauri
+/src-tauri/target/
+/src-tauri/gen/
 
-# Build outputs
-dist/
-build/
-
-# Logs and environment files
-npm-debug.log*
-yarn-debug.log*
-pnpm-debug.log*
-.env
-*.local
-
-# OS specific files
+# Editors / OS
 .DS_Store
 Thumbs.db
+.idea/
+.vscode/

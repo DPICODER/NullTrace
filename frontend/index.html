@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src ipc: http://ipc.localhost">
+  <meta name="color-scheme" content="dark light">
+  <title>NULLTRACE</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#top" aria-label="NULLTRACE home">
+      <span class="brand__mark">N<span>//</span></span>
+      <span class="brand__word">NULLTRACE</span>
+      <span class="brand__edition">RUST EDITION <b>2.0</b></span>
+    </a>
+    <div class="topbar__actions">
+      <div class="connection-state"><span class="connection-state__dot"></span><span>LOCAL ONLY</span></div>
+      <div class="status" id="status" data-active="false">
+        <span class="status__dot"></span>
+        <span id="statusLabel">READY</span>
+      </div>
+      <button class="icon-button theme-switch" id="themeSwitch" aria-label="Toggle color theme" title="Toggle color theme">
+        <span class="theme-switch__icon" aria-hidden="true">◐</span>
+        <span id="themeLabel">DARK</span>
+      </button>
+      <button class="logs-toggle" id="logsToggle" aria-expanded="false">
+        <span class="logs-toggle__icon" aria-hidden="true">⌁</span><span>ACTIVITY LOG</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="workspace" id="top">
+    <section class="hero">
+      <div class="hero__copy">
+        <div class="eyebrow"><span class="eyebrow__line"></span> LOCAL PRIVACY WORKSPACE</div>
+        <h1>Leave less behind<span>.</span></h1>
+        <p>Clear selected browser data and local activity traces. Everything runs on this device — no telemetry, no remote calls.</p>
+        <div class="hero__proof">
+          <span><i class="proof-dot"></i> No telemetry</span>
+          <span><i class="proof-dot"></i> No forced app closing</span>
+          <span><i class="proof-dot"></i> Locked files are skipped</span>
+        </div>
+      </div>
+      <div class="hero__action">
+        <div class="hero__action-label">READY WHEN YOU ARE</div>
+        <button class="run-btn" id="runBtn">
+          <span class="run-btn__icon" aria-hidden="true">↗</span>
+          <span class="run-btn__text">Start cleanup</span>
+          <span class="run-btn__arrow" aria-hidden="true">→</span>
+        </button>
+        <div class="hero__action-hint">5 operations · sequential execution</div>
+      </div>
+      <div class="hero__orb" aria-hidden="true"></div>
+    </section>
+
+    <section class="control-panel" aria-label="Cleanup settings">
+      <div class="control-panel__intro">
+        <span class="control-panel__icon" aria-hidden="true">◷</span>
+        <div>
+          <label class="field__label" for="period">CLEANUP WINDOW</label>
+          <div class="field__subtext">Choose how far back file timestamps are considered.</div>
+        </div>
+      </div>
+      <div class="field">
+        <select id="period" class="field__select">
+          <option value="1h">Last hour</option>
+          <option value="24h">Last 24 hours</option>
+          <option value="7d">Last 7 days</option>
+          <option value="30d">Last 30 days</option>
+          <option value="all" selected>All time</option>
+        </select>
+      </div>
+      <div class="control-panel__note">
+        <span class="note-icon" aria-hidden="true">ⓘ</span>
+        <span>Window applies to cache and temporary files. Browser databases and selected history artifacts are cleared in full.</span>
+      </div>
+    </section>
+
+    <div class="content-grid">
+      <section class="workflow panel" aria-labelledby="workflowTitle">
+        <div class="panel__header">
+          <div>
+            <div class="eyebrow">CLEANUP SEQUENCE</div>
+            <h2 id="workflowTitle">Your cleanup plan</h2>
+          </div>
+          <span class="panel__meta">01 — 05</span>
+        </div>
+
+        <div class="step-list" id="steps">
+          <article class="step" data-step="scan" data-state="idle">
+            <div class="step__number">01</div>
+            <div class="step__body">
+              <div class="step__title-row"><h3>Scan browsers</h3><span class="step__state" data-state-label>WAITING</span></div>
+              <p>Find supported browser profiles on this device.</p>
+              <div class="step__progress"><div data-progress></div></div>
+              <div class="step__log" data-log></div>
+            </div>
+            <span class="step__symbol" aria-hidden="true">⌕</span>
+          </article>
+          <article class="step" data-step="browsers" data-state="idle">
+            <div class="step__number">02</div>
+            <div class="step__body">
+              <div class="step__title-row"><h3>Browser data</h3><span class="step__state" data-state-label>WAITING</span></div>
+              <p>Remove known cache files, cookies and selected history databases.</p>
+              <div class="step__progress"><div data-progress></div></div>
+              <div class="step__log" data-log></div>
+            </div>
+            <span class="step__symbol" aria-hidden="true">▤</span>
+          </article>
+          <article class="step" data-step="dns" data-state="idle">
+            <div class="step__number">03</div>
+            <div class="step__body">
+              <div class="step__title-row"><h3>DNS resolver</h3><span class="step__state" data-state-label>WAITING</span></div>
+              <p>Request a flush of the operating system's DNS resolver cache.</p>
+              <div class="step__progress"><div data-progress></div></div>
+              <div class="step__log" data-log></div>
+            </div>
+            <span class="step__symbol" aria-hidden="true">⌁</span>
+          </article>
+          <article class="step" data-step="temp" data-state="idle">
+            <div class="step__number">04</div>
+            <div class="step__body">
+              <div class="step__title-row"><h3>System temporary files</h3><span class="step__state" data-state-label>WAITING</span></div>
+              <p>Remove eligible files from known temporary and user-cache locations.</p>
+              <div class="step__progress"><div data-progress></div></div>
+              <div class="step__log" data-log></div>
+            </div>
+            <span class="step__symbol" aria-hidden="true">▦</span>
+          </article>
+          <article class="step" data-step="traces" data-state="idle">
+            <div class="step__number">05</div>
+            <div class="step__body">
+              <div class="step__title-row"><h3>Activity traces</h3><span class="step__state" data-state-label>WAITING</span></div>
+              <p>Clear supported recent-item lists, shell history and clipboard data.</p>
+              <div class="step__progress"><div data-progress></div></div>
+              <div class="step__log" data-log></div>
+            </div>
+            <span class="step__symbol" aria-hidden="true">⌘</span>
+          </article>
+        </div>
+      </section>
+
+      <aside class="side-column">
+        <section class="panel browser-panel" aria-labelledby="browserTitle">
+          <div class="panel__header">
+            <div>
+              <div class="eyebrow">DEVICE INVENTORY</div>
+              <h2 id="browserTitle">Detected browsers</h2>
+            </div>
+            <span class="count-pill" id="browserCount">—</span>
+          </div>
+          <div class="browser-list" id="browserList" aria-live="polite">
+            <div class="inventory-empty">
+              <span class="inventory-empty__icon" aria-hidden="true">◎</span>
+              <strong>Nothing scanned yet</strong>
+              <span>Detected browser profiles will appear here when a cleanup run starts.</span>
+            </div>
+          </div>
+          <div class="browser-panel__foot"><span class="mini-dot"></span> Detection checks local profile directories only.</div>
+        </section>
+
+        <section class="privacy-card">
+          <div class="privacy-card__top"><span class="privacy-card__icon">✳</span><span>PRIVACY BY DESIGN</span></div>
+          <h3>Your data stays here.</h3>
+          <p>NULLTRACE operates on known local paths. It does not contact websites, VPN providers, ISPs or external services.</p>
+          <div class="privacy-card__rule"></div>
+          <div class="privacy-card__detail"><span class="privacy-card__check">✓</span> No telemetry or analytics</div>
+          <div class="privacy-card__detail"><span class="privacy-card__check">✓</span> No forced process termination</div>
+          <div class="privacy-card__detail"><span class="privacy-card__check">✓</span> Skips locked or inaccessible files</div>
+        </section>
+
+        <div class="safety-note"><span class="safety-note__icon">!</span><span><strong>Before you start</strong> Close browser windows first. The app skips browsers it detects as running; it never force-closes them.</span></div>
+      </aside>
+    </div>
+
+    <footer class="summary-bar" aria-label="Cleanup totals">
+      <div class="summary-bar__heading"><span class="summary-bar__pulse"></span><span>SESSION SUMMARY</span></div>
+      <div class="summary-stat"><span class="summary-stat__label">FILES REMOVED</span><strong id="sumFiles">0</strong></div>
+      <div class="summary-stat"><span class="summary-stat__label">SPACE RECLAIMED</span><strong id="sumBytes">0 B</strong></div>
+      <div class="summary-stat"><span class="summary-stat__label">ITEMS SKIPPED</span><strong id="sumSkipped">0</strong></div>
+    </footer>
+  </main>
+
+  <aside class="console" id="console" data-open="false" aria-label="Execution log">
+    <div class="console__head">
+      <div><span class="console__eyebrow">LIVE OUTPUT</span><strong>Activity log</strong></div>
+      <div class="console__actions">
+        <button id="consoleCopy">Copy log</button>
+        <button id="consoleClear">Clear</button>
+        <button id="consoleClose" class="console__close" aria-label="Close activity log">×</button>
+      </div>
+    </div>
+    <div class="console__body" id="consoleBody"><div class="empty">No activity yet. Start a cleanup to see operation details.</div></div>
+  </aside>
+
+  <script src="app.js"></script>
+</body>
+</html>

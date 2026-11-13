@@ -1,0 +1,21 @@
+[package]
+name = "nulltrace"
+version = "2.0.0"
+description = "A local, cross-platform browser and activity-trace cleaner"
+authors = ["V11"]
+license = "MIT"
+edition = "2021"
+rust-version = "1.77"
+
+[lib]
+name = "nulltrace_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+dirs = "6"
+libc = "0.2"

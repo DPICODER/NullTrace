@@ -1,0 +1,78 @@
+name: NULLTRACE cross-platform builds
+
+on:
+  push:
+    branches:
+      - rust-rewrite
+  pull_request:
+    branches:
+      - rust-rewrite
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build (${{ matrix.platform_name }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform_name: Windows x64
+            os: windows-latest
+            bundles: nsis,msi
+            artifact_name: nulltrace-windows-x64
+          - platform_name: Linux x64
+            os: ubuntu-22.04
+            bundles: deb,appimage
+            artifact_name: nulltrace-linux-x64
+          - platform_name: macOS runner architecture
+            os: macos-latest
+            bundles: dmg
+            artifact_name: nulltrace-macos
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+
+      - name: Install stable Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust build files
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+
+      - name: Install Linux system dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential \
+            curl \
+            wget \
+            file \
+            libxdo-dev \
+            libssl-dev \
+            libwebkit2gtk-4.1-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            patchelf \
+            xdg-utils
+
+      - name: Install Tauri CLI
+        run: cargo install tauri-cli --version "^2" --locked
+
+      - name: Build platform installers
+        working-directory: src-tauri
+        run: cargo tauri build --bundles "${{ matrix.bundles }}"
+
+      - name: Upload installers
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.artifact_name }}
+          path: src-tauri/target/release/bundle/**
+          if-no-files-found: error
+          retention-days: 14

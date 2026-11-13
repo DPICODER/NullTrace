@@ -1,69 +1,109 @@
-# NULLTRACE
+# NULLTRACE 2.0 — Rust Edition
 
-A desktop app that clears the local traces a browsing session (VPN or not)
-leaves on a Windows/macOS/Linux machine: browser cookies & cache, the OS DNS
-resolver cache, system temp files, and local activity-trace artifacts
-(recent-files lists, Run/shell history, clipboard).
+NULLTRACE is a local desktop utility for clearing selected browser cache/cookie artifacts, requesting an operating-system DNS cache flush, removing files from selected temporary/cache directories, and clearing a limited set of local activity-trace files.
 
-Built with Electron. Sharp-edged, terminal-style UI with a sequential
-step-by-step wipe flow, light mode by default, dark mode toggle.
+This is a Rust + Tauri 2 rewrite of the original Electron application. The backend is native Rust; the existing terminal-style interaction model is retained in a small HTML/CSS/JavaScript frontend. It makes no telemetry or application network requests.
 
-## Run it
-
-```bash
-npm install
-npm start
-```
-
-## Build an installer
-
-```bash
-npm run dist
-```
-Outputs to `dist/` via `electron-builder` (NSIS on Windows, dmg on macOS, AppImage on Linux).
-
-## Before you run a wipe
-
-**Close all browser windows first.** Chrome/Edge/Firefox lock their Cookies,
-History, and cache files while running — locked files are skipped and
-counted, never force-closed or force-deleted.
-
-Some steps don't need elevation (per-user AppData, `ipconfig /flushdns` on
-modern Windows). A few edge cases might (enterprise-locked DNS policies,
-some Program Files-adjacent temp paths) — if a step fails, the real error
-message from the OS is shown in that step's log, not a generic failure.
-
-## What each step actually does
-
-| Step | Real behavior |
-|---|---|
-| 01 Scan Browsers | Checks known install paths for Chrome, Edge, Brave, Vivaldi, Opera, Firefox. Only lists what's actually installed. |
-| 02 Clear Cookies + Cache | Deletes `Cache/`, `Code Cache/`, `GPUCache/`, service worker storage, etc. **within the selected purge window** (checked by file mtime). Cookies and History are single SQLite files per profile — these are cleared **in full**, not filtered by period, since partial in-place editing of a locked SQLite DB isn't something this build does. |
-| 03 Flush DNS Resolver | Runs the real platform command (`ipconfig /flushdns`, `dscacheutil -flushcache`, or `resolvectl flush-caches`) and reports its actual output. |
-| 04 Wipe System Temp | Deletes files (not folders) inside the OS temp/cache directories older-than/within the purge window. |
-| 05 Erase Activity Traces | Clears the Explorer "Recent" list and Run-dialog MRU (Windows), Finder recent-items (macOS), the GTK recently-used list (Linux), shell history files, and the system clipboard. |
-
-### A note on "keylogs"
-
-This tool does not scan for or remove keylogger software — that's a
-malware-detection problem, out of scope for a file cleaner, and not
-something this app claims to do. What it does clear are the concrete local
-artifacts of typed activity that live on disk in plain sight: shell command
-history, the Windows Run-dialog MRU, and recent-files lists. Step 05's
-description says exactly that.
+> **Important:** NULLTRACE only affects artifacts stored on this machine. It cannot erase records held by a VPN provider, ISP, DNS resolver, website, employer, router, or any other remote service. It is not an anti-malware scanner and does not detect or remove keyloggers.
 
 ## Project layout
 
-```
-main.js              Electron main process, IPC handlers
-preload.js            contextBridge — the only surface exposed to the renderer
-lib/browsers.js        Browser detection (Chromium + Gecko profile paths)
-lib/cleaner.js          Cache/cookie/history deletion, period-aware where possible
-lib/dns.js              Platform DNS flush
-lib/system.js           OS temp directory cleanup
-lib/traces.js           Recent-files / MRU / shell-history / clipboard cleanup
-renderer/               UI (HTML/CSS/JS, no framework, no network calls)
+```text
+NullTrace-Rust/
+├── frontend/
+│   ├── index.html
+│   ├── app.js
+│   └── style.css
+└── src-tauri/
+    ├── Cargo.toml
+    ├── build.rs
+    ├── tauri.conf.json
+    └── src/
+        ├── main.rs
+        ├── lib.rs
+        ├── commands.rs
+        ├── browser.rs
+        ├── cleaner.rs
+        ├── dns.rs
+        ├── system.rs
+        ├── traces.rs
+        ├── platform.rs
+        └── models.rs
 ```
 
-No telemetry, no network requests — everything here runs against the local
-filesystem and OS commands only.
+## Supported operations
+
+| Step | Behavior | Period filtering |
+|---|---|---|
+| Scan browsers | Finds known user-data/profile directories for Chrome, Chromium, Edge, Brave, Opera, Vivaldi and Firefox. Linux also checks selected Snap/Flatpak Firefox/Chromium/Chrome/Brave locations. | Not applicable |
+| Browser cleanup | Removes known cache files. Chromium `Cookies` and `History` SQLite database files are removed as whole files. Firefox `cookies.sqlite` and selected sidecar/cache files are removed. | Cache files only; database files are full-clear operations |
+| Flush DNS | Uses `ipconfig /flushdns`, `dscacheutil -flushcache`, or Linux resolver tools (`resolvectl`, `systemd-resolve`, `nscd`) without invoking `sudo`. | Not applicable |
+| System temp | Removes regular files under the current user's temp/cache locations. Directories are retained. On Unix, `/tmp` files are limited to the current effective user. | File modification time |
+| Activity traces | Clears the supported recent-files list, shell-history files, Windows RunMRU/PowerShell history, and clipboard when a supported OS helper is installed. | Recent-file entries where supported; shell history/clipboard clear in full |
+
+### Browser limitations worth knowing
+
+- Close every supported browser before starting. NULLTRACE checks for known browser processes and skips that browser's profiles when it detects one running. This matters on Linux/macOS because the OS can unlink files that a process still has open.
+- Chromium `Cookies` and `History` are deleted as complete SQLite files. You will be signed out of sites and the browser recreates these databases on next launch. The selected purge window does **not** filter their contents.
+- Firefox `cookies.sqlite` is removed, but Firefox's `places.sqlite` is intentionally not deleted because it also stores bookmarks. The current port removes the `places.sqlite-wal` sidecar as the previous implementation did; it does **not** claim to clear all Firefox history. A future SQLite-aware history cleaner should delete history rows while preserving bookmarks.
+- Locked, missing, symlinked, or inaccessible targets are not forcibly removed. A skipped count can include non-file operations such as a clipboard helper not being available.
+
+### System cleanup boundaries
+
+- Only files are removed; directories themselves are retained.
+- Directory traversal does not follow symlinks.
+- The temp cleaner does not trust an arbitrary `TMPDIR` or `TEMP` environment variable. It uses known per-user locations.
+- On Linux/macOS, `/tmp` cleanup is restricted to files owned by the current effective user. The Linux `~/.cache` directory is also scanned, so selecting **ALL TIME** can remove application caches and cause applications to rebuild them.
+- No administrator elevation is requested. Operations requiring privileges are expected to fail or be skipped and are reported as such.
+
+## Build and run on Kubuntu / Ubuntu
+
+### 1. Install native build dependencies
+
+```bash
+sudo apt update
+sudo apt install build-essential curl wget file libxdo-dev libssl-dev \
+  librsvg2-dev libayatana-appindicator3-dev libwebkit2gtk-4.1-dev patchelf
+```
+
+### 2. Install Rust
+
+Install the stable Rust toolchain using the official `rustup` installer, then reopen the terminal (or source your shell profile) so `cargo` is on `PATH`.
+
+```bash
+rustc --version
+cargo --version
+```
+
+### 3. Install the Tauri CLI and run
+
+```bash
+cargo install tauri-cli --version '^2' --locked
+cd src-tauri
+cargo tauri dev
+```
+
+The frontend is plain HTML/CSS/JavaScript; Node.js and npm are not required for this project.
+
+### 4. Build a release bundle
+
+```bash
+cd src-tauri
+cargo tauri build
+```
+
+Tauri places the platform-specific bundle under `src-tauri/target/release/bundle/`.
+
+## Windows and macOS
+
+The core implementation has platform-specific paths and DNS/trace commands for Windows, macOS, and Linux. Windows/macOS builds still require the corresponding Tauri platform prerequisites. They have not been compiled or runtime-tested as part of this source drop.
+
+## Safety model
+
+- No broad shell command is constructed from user input.
+- DNS commands are invoked directly with `std::process::Command`; no shell interpolation is used.
+- Browser cleanup skips detected live browser processes.
+- File walkers ignore symlinks and only remove regular files in known paths.
+- No file is force-closed, no privilege escalation is attempted, and no remote service is contacted.
+
+NULLTRACE is a cleanup helper, not a guarantee of forensic erasure. SSD wear-leveling, filesystem snapshots, backups, journaling, and remote logging are outside its control.
