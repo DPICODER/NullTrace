@@ -64,7 +64,14 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.artifact_name }}
-          path: src-tauri/target/release/bundle/**
+          # Upload only distributable installers. Do not include AppDir contents,
+          # Debian package staging files, or other intermediate bundle output.
+          path: |
+            src-tauri/target/release/bundle/**/*.exe
+            src-tauri/target/release/bundle/**/*.msi
+            src-tauri/target/release/bundle/**/*.deb
+            src-tauri/target/release/bundle/**/*.AppImage
+            src-tauri/target/release/bundle/**/*.dmg
           if-no-files-found: error
           retention-days: 14
 
@@ -115,7 +122,7 @@ jobs:
         shell: bash
         run: |
           cd dist
-          find . -type f ! -name 'SHA256SUMS.txt' -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS.txt
+          find . -type f \( -iname '*.exe' -o -iname '*.msi' -o -iname '*.deb' -o -iname '*.appimage' -o -iname '*.dmg' \) -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
       - name: Create draft GitHub Release
@@ -127,5 +134,9 @@ jobs:
           generate_release_notes: true
           fail_on_unmatched_files: true
           files: |
-            dist/**/*
+            dist/**/*.exe
+            dist/**/*.msi
+            dist/**/*.deb
+            dist/**/*.AppImage
+            dist/**/*.dmg
             dist/SHA256SUMS.txt
