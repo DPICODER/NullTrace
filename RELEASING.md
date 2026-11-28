@@ -1,34 +1,25 @@
 # NULLTRACE release procedure
 
-The cross-platform workflow builds Windows x64 (NSIS + MSI), Ubuntu x64 (AppImage + DEB), and a macOS DMG whenever a version tag matching `v*` is pushed.
+The native Rust application is built from the repository root. GitHub Actions tests and builds a portable executable on Windows x64, Ubuntu x64, and macOS. A version tag runs those builds and prepares a **draft** GitHub Release with the three binaries and SHA-256 checksums.
 
 ## Prepare a release
 
-1. Confirm the release-ready changes are committed and pushed to `rust-rewrite`.
-2. Keep the version in `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json` identical.
-3. Create and push an annotated tag matching that version. For the current project version `2.0.0`:
+1. Confirm the native build workflow passes on `rust-rewrite` and the changes have been merged into `main`.
+2. Check the version in the root `Cargo.toml`. The current version is `2.1.0`.
+3. Create and push a matching annotated tag from `main`:
 
    ```bash
-   git checkout rust-rewrite
-   git pull origin rust-rewrite
-   git tag -a v2.0.0 -m "NULLTRACE 2.0.0"
-   git push origin v2.0.0
+   git switch main
+   git pull origin main
+   git tag -a v2.1.0 -m "NULLTRACE 2.1.0"
+   git push origin v2.1.0
    ```
 
-4. Open the repository's Actions tab. The tag starts the three platform builds.
-5. After all three builds succeed, the release job downloads their artifacts, checks that all expected installer types exist, creates `SHA256SUMS.txt`, and opens a **draft** GitHub Release.
-6. Review the draft under Releases and publish it manually when ready.
+4. Wait for all three platform builds to pass. The workflow verifies the tag against the root Cargo version, creates `SHA256SUMS.txt`, and prepares the draft release.
+5. Review the draft and publish it manually after platform smoke tests.
 
-Do not reuse an already-published tag. For a future patch release, update both project version fields (for example, to `2.0.1`) before tagging `v2.0.1`.
+Do not reuse an existing tag. For the next release, update the root Cargo version and tag to the same new version.
 
-## What the release job does
+## Distribution notes
 
-- Requires Windows `.exe` and `.msi` packages.
-- Requires Linux `.deb` and `.AppImage` packages.
-- Requires a macOS `.dmg` package.
-- Calculates SHA-256 hashes for each installer and attaches `SHA256SUMS.txt`.
-- Creates a draft, not a published release. A maintainer must review and publish it.
-
-## Distribution status
-
-The CI packaging success does not replace runtime testing on each OS. macOS runtime testing still requires a Mac. Windows and macOS packages are currently unsigned; signing and notarization are not configured in this workflow.
+The release binaries are portable executables, not installers. Windows and macOS builds are unsigned. Linux requires compatible system graphics libraries. CI compilation does not replace testing cleanup behavior on each operating system.
