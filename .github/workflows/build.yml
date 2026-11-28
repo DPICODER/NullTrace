@@ -1,14 +1,15 @@
-name: NULLTRACE cross-platform builds
+name: NULLTRACE native builds and releases
 
 on:
   push:
     branches:
       - rust-rewrite
+      - main
     tags:
       - "v*"
   pull_request:
     branches:
-      - rust-rewrite
+      - main
   workflow_dispatch:
 
 permissions:
@@ -16,117 +17,73 @@ permissions:
 
 jobs:
   build:
-    name: Build (${{ matrix.platform_name }})
+    name: Build (${{ matrix.name }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - platform_name: Windows x64
+          - name: Windows x64
             os: windows-latest
-            bundles: nsis,msi
-            artifact_name: nulltrace-windows-x64
-          - platform_name: Linux x64
-            os: ubuntu-22.04
-            bundles: deb,appimage
-            artifact_name: nulltrace-linux-x64
-          - platform_name: macOS runner architecture
+            binary: nulltrace.exe
+            artifact: nulltrace-windows-x64
+          - name: Linux x64
+            os: ubuntu-24.04
+            binary: nulltrace
+            artifact: nulltrace-linux-x64
+          - name: macOS
             os: macos-latest
-            bundles: dmg
-            artifact_name: nulltrace-macos
+            binary: nulltrace
+            artifact: nulltrace-macos
 
     steps:
-      - name: Check out source
-        uses: actions/checkout@v7
-
-      - name: Install stable Rust
-        uses: dtolnay/rust-toolchain@stable
-
-      - name: Cache Rust build files
-        uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: src-tauri -> target
-
-      - name: Install Linux system dependencies
-        if: runner.os == 'Linux'
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential curl wget file libxdo-dev libssl-dev libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf xdg-utils
-
-      - name: Install Tauri CLI
-        run: cargo install tauri-cli --version "^2" --locked
-
-      - name: Build platform installers
-        working-directory: src-tauri
-        run: cargo tauri build --bundles "${{ matrix.bundles }}"
-
-      - name: Upload installers
-        uses: actions/upload-artifact@v7
+          sudo apt-get install -y libxkbcommon-dev libwayland-dev libgl1-mesa-dev libx11-dev
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test --locked
+      - run: cargo build --release --locked
+      - uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.artifact_name }}
-          # Upload only distributable installers. Do not include AppDir contents,
-          # Debian package staging files, or other intermediate bundle output.
-          path: |
-            src-tauri/target/release/bundle/**/*.exe
-            src-tauri/target/release/bundle/**/*.msi
-            src-tauri/target/release/bundle/**/*.deb
-            src-tauri/target/release/bundle/**/*.AppImage
-            src-tauri/target/release/bundle/**/*.dmg
+          name: ${{ matrix.artifact }}
+          path: target/release/${{ matrix.binary }}
           if-no-files-found: error
           retention-days: 14
 
   release:
-    name: Prepare draft GitHub Release
+    name: Prepare draft release
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     needs: build
     runs-on: ubuntu-latest
     permissions:
       contents: write
-
     steps:
-      - name: Check out tagged source
-        uses: actions/checkout@v7
-
-      - name: Verify release tag matches application versions
+      - uses: actions/checkout@v4
+      - name: Verify release tag matches Cargo.toml
         shell: bash
         run: |
-          CARGO_VERSION=$(awk -F'"' '/^version = / { print $2; exit }' src-tauri/Cargo.toml)
-          TAURI_VERSION=$(grep -m1 '"version"' src-tauri/tauri.conf.json | cut -d '"' -f4)
-          if [ -z "$CARGO_VERSION" ] || [ "$CARGO_VERSION" != "$TAURI_VERSION" ] || [ "$GITHUB_REF_NAME" != "v$CARGO_VERSION" ]; then
-            echo "Release tag/version mismatch."
+          VERSION=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)
+          if [ -z "$VERSION" ] || [ "$GITHUB_REF_NAME" != "v$VERSION" ]; then
+            echo "Release tag must match the root Cargo.toml version."
             echo "Tag: $GITHUB_REF_NAME"
-            echo "Cargo.toml: $CARGO_VERSION"
-            echo "tauri.conf.json: $TAURI_VERSION"
+            echo "Cargo.toml: $VERSION"
             exit 1
           fi
-          echo "Release version verified: v$CARGO_VERSION"
-
-      - name: Download all platform installers
-        uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@v4
         with:
           pattern: nulltrace-*
           path: dist
           merge-multiple: false
-
-      - name: Verify expected installer formats
-        shell: bash
-        run: |
-          test -n "$(find dist/nulltrace-windows-x64 -type f -iname '*.exe' -print -quit)"
-          test -n "$(find dist/nulltrace-windows-x64 -type f -iname '*.msi' -print -quit)"
-          test -n "$(find dist/nulltrace-linux-x64 -type f -iname '*.deb' -print -quit)"
-          test -n "$(find dist/nulltrace-linux-x64 -type f -iname '*.appimage' -print -quit)"
-          test -n "$(find dist/nulltrace-macos -type f -iname '*.dmg' -print -quit)"
-          echo "All expected installer formats are present."
-
       - name: Generate SHA-256 checksums
         shell: bash
         run: |
           cd dist
-          find . -type f \( -iname '*.exe' -o -iname '*.msi' -o -iname '*.deb' -o -iname '*.appimage' -o -iname '*.dmg' \) -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS.txt
-          cat SHA256SUMS.txt
-
-      - name: Create draft GitHub Release
-        uses: softprops/action-gh-release@v3.0.3
+          find . -type f -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS.txt
+      - name: Create draft GitHub release
+        uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_name }}
           name: NULLTRACE ${{ github.ref_name }}
@@ -134,9 +91,7 @@ jobs:
           generate_release_notes: true
           fail_on_unmatched_files: true
           files: |
-            dist/**/*.exe
-            dist/**/*.msi
-            dist/**/*.deb
-            dist/**/*.AppImage
-            dist/**/*.dmg
+            dist/nulltrace-windows-x64/nulltrace.exe
+            dist/nulltrace-linux-x64/nulltrace
+            dist/nulltrace-macos/nulltrace
             dist/SHA256SUMS.txt
