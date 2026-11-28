@@ -1,0 +1,97 @@
+name: NULLTRACE native builds and releases
+
+on:
+  push:
+    branches:
+      - rust-rewrite
+      - main
+    tags:
+      - "v*"
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows x64
+            os: windows-latest
+            binary: nulltrace.exe
+            artifact: nulltrace-windows-x64
+          - name: Linux x64
+            os: ubuntu-24.04
+            binary: nulltrace
+            artifact: nulltrace-linux-x64
+          - name: macOS
+            os: macos-latest
+            binary: nulltrace
+            artifact: nulltrace-macos
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxkbcommon-dev libwayland-dev libgl1-mesa-dev libx11-dev
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test --locked
+      - run: cargo build --release --locked
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: target/release/${{ matrix.binary }}
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    name: Prepare draft release
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify release tag matches Cargo.toml
+        shell: bash
+        run: |
+          VERSION=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)
+          if [ -z "$VERSION" ] || [ "$GITHUB_REF_NAME" != "v$VERSION" ]; then
+            echo "Release tag must match the root Cargo.toml version."
+            echo "Tag: $GITHUB_REF_NAME"
+            echo "Cargo.toml: $VERSION"
+            exit 1
+          fi
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: nulltrace-*
+          path: dist
+          merge-multiple: false
+      - name: Generate SHA-256 checksums
+        shell: bash
+        run: |
+          cd dist
+          find . -type f -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS.txt
+      - name: Create draft GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: NULLTRACE ${{ github.ref_name }}
+          draft: true
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: |
+            dist/nulltrace-windows-x64/nulltrace.exe
+            dist/nulltrace-linux-x64/nulltrace
+            dist/nulltrace-macos/nulltrace
+            dist/SHA256SUMS.txt
