@@ -1,6 +1,5 @@
-# Rust / Tauri
-/src-tauri/target/
-/src-tauri/gen/
+# Rust build output
+/target/
 
 # Editors / OS
 .DS_Store
